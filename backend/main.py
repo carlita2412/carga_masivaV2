@@ -219,6 +219,13 @@ def _respuesta_actividad_invalida():
 # facilitar reconocimiento de la infraestructura interna (CWE-209).
 # ---------------------------------------------------
 logger = logging.getLogger("carga_masiva.api")
+if not any(isinstance(h, logging.FileHandler) for h in logger.handlers):
+    _logs_dir = BASE_DIR / "logs"
+    _logs_dir.mkdir(exist_ok=True)
+    _error_handler = logging.FileHandler(_logs_dir / "errores.log", encoding="utf-8")
+    _error_handler.setLevel(logging.ERROR)
+    _error_handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    logger.addHandler(_error_handler)
 MENSAJE_ERROR_GENERICO = "Ocurrió un error al procesar el archivo. Contacte al administrador del sistema."
 
 
