@@ -26,6 +26,7 @@ from backend.db.queries import (
 from backend.services.carga_pesquisas import procesar_excel_pesquisa_antropometrica
 from backend.services.carga_pesquisa_sanguineo import procesar_excel_pesquisa_sanguineo
 from backend.services.carga_pesquisa_sanguineo_avanzada import procesar_excel_pesquisa_sanguineo_avanzada
+from backend.services.carga_pesquisa_visual import procesar_excel_pesquisa_visual
 from backend.services.carga_vitales import procesar_excel_vitales
 from backend.services.notificaciones import notificar_carga
 
@@ -938,6 +939,83 @@ async def cargar_excel_pesquisa_sanguineo(
         return _log_y_responder_error(e, "cargar_excel_pesquisa_sanguineo")
 
 
+@app.post("/api/cargar_excel_pesquisa_visual")
+@notificar_carga("Pesquisa visual")
+async def cargar_excel_pesquisa_visual(
+    request: Request,
+    file: UploadFile = File(...),
+    pais: str = Form(...),
+    actividad: str = Form(...),
+    destino_id: int = Form(...)
+):
+    if not _usuario_autenticado(request):
+        return _respuesta_no_autenticado()
+
+    try:
+        actividad = actividad.lower().strip()
+        if actividad not in ACTIVIDADES_VALIDAS:
+            return {"status": "error", "mensaje": "Actividad no válida. Debe ser 'jornada' o 'centro'."}
+
+        content = await file.read(MAX_UPLOAD_SIZE_BYTES + 1)
+        error_archivo = _validar_archivo_excel(file, content)
+        if error_archivo:
+            return {"status": "error", "mensaje": error_archivo}
+
+        df = pd.read_excel(BytesIO(content), header=0)
+        df.columns = df.columns.str.strip()
+
+        columnas_necesarias = [
+            "ID DIGISALUD",
+            "FECHA_EVAL",
+            "USA LENTES",
+            "DISTANCIA DE LA EVALUACIÓN",
+            'OJO IZQUIERDO "LÍNEA RECONOCIDA"',
+            'OJO DERECHO "LÍNEA RECONOCIDA"',
+            "OBSERVACIONES",
+        ]
+        for col in columnas_necesarias:
+            if col not in df.columns:
+                return {"status": "error", "mensaje": f"Falta columna: {col}"}
+
+        resultado = procesar_excel_pesquisa_visual(df, pais, actividad, destino_id)
+
+        conn = get_connection(pais)
+        cursor = conn.cursor()
+
+        tabla = "psi_pesquisas_x_paciente" if actividad == "jornada" else "psi_pesquisas_x_centro"
+        id_campo = "jornada_id" if actividad == "jornada" else "centro_id"
+
+        for item in resultado["pesquisas"]:
+            sql = f"""
+                INSERT INTO {tabla} (
+                    persona_id, {id_campo}, tipo_pesquisa_id, pesq_x_pac_valor,
+                    pesq_x_pac_fecha_evauacion, control_usuario_creacion, control_fecha_creacion
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, CURDATE())
+            """
+            data = (
+                item["persona_id"],
+                item[id_campo],
+                item["tipo_pesquisa_id"],
+                item["pesquisa_valor"],
+                item["fecha"],
+                1522702145282
+            )
+            cursor.execute(sql, data)
+
+        conn.commit()
+        conn.close()
+
+        return {
+            "status": "ok",
+            "insertados": len(resultado["pesquisas"]),
+            "errores": resultado["errores"]
+        }
+
+    except Exception as e:
+        return _log_y_responder_error(e, "cargar_excel_pesquisa_visual")
+
+
 #CARGA PESQUISA SANGUINEO AVANZADA
 
 @app.post("/api/cargar_excel_pesquisa_sanguineo_avanzada")
@@ -1118,6 +1196,12 @@ def descargar_sanguineo():
 def descargar_sanguineo_avanzado():
     ruta = BASE_DIR  / "plantillas" / "CargaMasiva_Pesquisa_Sanguineo_Avanzada.xlsx"
     return FileResponse(path=ruta, filename="Plantilla_Sanguineo_Avanzada.xlsx", media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+@app.get("/descargas/pesquisa_visual", response_class=FileResponse)
+def descargar_pesquisa_visual():
+    ruta = BASE_DIR / "plantillas" / "CargaMasiva_Pesquisa_Visual.xlsx"
+    return FileResponse(path=ruta, filename="Plantilla_Pesquisa_Visual.xlsx", media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
 @app.get("/descargas/manual", response_class=FileResponse)

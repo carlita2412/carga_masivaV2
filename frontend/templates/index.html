@@ -442,6 +442,7 @@
           <a href="/carga_masiva/descargas/sanguineo" download class="mini-link"><i class="bi bi-file-earmark-arrow-down me-1"></i> Plantilla Sanguíneo</a>
           <a href="/carga_masiva/descargas/sanguineo_avanzado" download class="mini-link"><i class="bi bi-file-earmark-arrow-down me-1"></i> Plantilla Sanguíneo Avanzado</a>
           <a href="/carga_masiva/descargas/vitales" download class="mini-link"><i class="bi bi-file-earmark-arrow-down me-1"></i> Plantilla Vitales</a>
+          <a href="/carga_masiva/descargas/pesquisa_visual" download class="mini-link"><i class="bi bi-file-earmark-arrow-down me-1"></i> Plantilla Pesquisa Visual</a>
         </div>
       </div>
 
@@ -534,6 +535,7 @@
                     <option value="sanguineo">Sanguíneo</option>
                     <option value="sanguineo_avanzado">Sanguíneo Avanzado</option>
                     <option value="vitales">Vitales</option>
+                    <option value="pesquisa_visual">Pesquisa Visual</option>
                   </select>
                 </div>
               </div>
@@ -854,6 +856,8 @@
           endpoint = "/api/cargar_excel_pesquisa_sanguineo_avanzada";
         } else if (pesquisaType === "vitales") {
           endpoint = "/api/cargar_excel_vitales";
+        } else if (pesquisaType === "pesquisa_visual") {
+          endpoint = "/api/cargar_excel_pesquisa_visual";
         } else {
           feedback.innerHTML = '<div class="alert alert-danger"><i class="bi bi-exclamation-triangle me-2"></i>Debe seleccionar el tipo de pesquisa.</div>';
           btnCargar.disabled = false;
